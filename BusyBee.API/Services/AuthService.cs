@@ -2,6 +2,7 @@
 using BusyBee.Domain.Interfaces;
 using BusyBee.Domain.Models;
 using BusyBee.Domain.Enums;
+using BusyBee.DataAccess;                 // ✅ добавили
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -9,6 +10,7 @@ using System;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.EntityFrameworkCore;      // на случай Include/проверок
 
 namespace BusyBee.API.Services
 {
@@ -17,15 +19,18 @@ namespace BusyBee.API.Services
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
         private readonly IConfiguration _configuration;
+        private readonly BusyBeeDBContext _db;  // ✅ добавили контекст БД
 
         public AuthService(
             UserManager<User> userManager,
             SignInManager<User> signInManager,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            BusyBeeDBContext db)               // ✅ принять через DI
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _configuration = configuration;
+            _db = db;                           // ✅ сохранить
         }
 
         public async Task<string?> AuthenticateAsync(LoginUserRequest request)
@@ -43,7 +48,6 @@ namespace BusyBee.API.Services
 
         public async Task<RegisterResult> RegisterAsync(RegisterUserRequest request)
         {
-
             if (request.UserRole == UserRole.admin)
             {
                 return RegisterResult.Fail("Only an admin can register a new admin.");
@@ -66,21 +70,43 @@ namespace BusyBee.API.Services
             }
 
             await _userManager.AddToRoleAsync(user, request.UserRole.ToString());
+
+            // ✅ ВАЖНО: создать связанного доменного пользователя
+            // чтобы OfferController мог найти Specialist по текущему пользователю
+            if (request.UserRole == UserRole.specialist)
+            {
+                var hasSpec = await _db.Specialists.AnyAsync(s => s.User.Id == user.Id);
+                if (!hasSpec)
+                {
+                    _db.Specialists.Add(new Specialist { User = user });
+                    await _db.SaveChangesAsync();
+                }
+            }
+            else if (request.UserRole == UserRole.customer)
+            {
+                // не обязательно, но логично симметрично завести Customer
+                var hasCust = await _db.Customers.AnyAsync(c => c.User.Id == user.Id);
+                if (!hasCust)
+                {
+                    _db.Customers.Add(new Customer { User = user });
+                    await _db.SaveChangesAsync();
+                }
+            }
+
             return RegisterResult.Ok();
         }
-
-
 
         public async Task<string> GenerateJwtToken(User user)
         {
             var roles = await _userManager.GetRolesAsync(user);
 
+            // ✅ эти клеймы уже отлично подходят для поиска на бэке
             var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id),
-            new Claim(ClaimTypes.Email, user.Email ?? ""),
-            new Claim(ClaimTypes.Name, user.FullName ?? ""),
-        };
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id),              // критично
+                new Claim(ClaimTypes.Email, user.Email ?? ""),
+                new Claim(ClaimTypes.Name, user.FullName ?? user.UserName ?? user.Email ?? "")
+            };
 
             foreach (var role in roles)
             {
@@ -94,12 +120,11 @@ namespace BusyBee.API.Services
                 issuer: _configuration["Jwt:Issuer"],
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(2400),
+                expires: DateTime.UtcNow.AddHours(2400), // как у тебя
                 signingCredentials: creds
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }
-
 }

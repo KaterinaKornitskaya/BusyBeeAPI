@@ -27,7 +27,7 @@ namespace BusyBee.Domain.Models
         // Navigation properties
         public required Work Work { get; set; }
         public required Customer Customer { get; set; }
-        public required Specialist Specialist { get; set; }
+        public Specialist? Specialist { get; set; }
         public User? EditedBy { get; set; }
     }
  }

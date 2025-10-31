@@ -24,10 +24,16 @@ namespace BusyBee.DataAccess
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
             modelBuilder.Entity<Offer>()
                 .HasMany(o => o.Cities)
                 .WithMany(c => c.Offers)
                 .UsingEntity(j => j.ToTable("OfferCities"));
+
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.Specialist)
+                .WithMany()  
+                .IsRequired(false);
         }
 
     }

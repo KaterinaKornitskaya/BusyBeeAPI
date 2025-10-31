@@ -52,4 +52,22 @@ public class WorkCategoryRepository
             await _context.SaveChangesAsync();
         }
     }
+
+    // все категории, где есть хоть один Ворк
+    public async Task<List<object>> GetCategoriesWithWorksFlatAsync()
+    {
+        // беремо тільки ті категорії, для яких існують роботи,
+        // і одразу проектуємо список робіт
+        var query = await _context.Works
+            .Include(w => w.WorkCategory)
+            .GroupBy(w => new { CatId = w.WorkCategory.Id, CatName = w.WorkCategory.Name })
+            .Select(g => new {
+                Id = g.Key.CatId,
+                Name = g.Key.CatName,
+                Works = g.Select(w => new { w.Id, w.Name }).ToList()
+            })
+            .ToListAsync();
+
+        return query.Cast<object>().ToList();
+    }
 }

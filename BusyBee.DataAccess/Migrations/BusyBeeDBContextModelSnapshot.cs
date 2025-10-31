@@ -158,7 +158,7 @@ namespace BusyBee.DataAccess.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric");
 
-                    b.Property<int>("SpecialistId")
+                    b.Property<int?>("SpecialistId")
                         .HasColumnType("integer");
 
                     b.Property<int>("Status")
@@ -571,9 +571,7 @@ namespace BusyBee.DataAccess.Migrations
 
                     b.HasOne("BusyBee.Domain.Models.Specialist", "Specialist")
                         .WithMany()
-                        .HasForeignKey("SpecialistId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("SpecialistId");
 
                     b.HasOne("BusyBee.Domain.Models.Work", "Work")
                         .WithMany()

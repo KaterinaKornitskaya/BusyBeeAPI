@@ -239,5 +239,20 @@ namespace BusyBee.API.Controllers
                 });
             }
         }
+
+        // только те категории, у которых есть хоть один Ворк
+        [HttpGet("with-works")]
+        public async Task<IActionResult> GetCategoriesWithWorks()
+        {
+            var payload = await _categoryRepository.GetCategoriesWithWorksFlatAsync();
+
+            return Ok(new ApiResponse<object>
+            {
+                Status = new StatusInfo { Code = StatusCodes.Status200OK, Message = "Categories with works", IsSuccess = true },
+                Meta = new MetaInfo(HttpContext),
+                Data = payload
+            });
+        }
+
     }
 }

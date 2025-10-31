@@ -12,6 +12,7 @@ using Microsoft.OpenApi.Models;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using BusyBee.DataAccess.Data;
 
 namespace BusyBeeBack
 {
@@ -165,6 +166,13 @@ namespace BusyBeeBack
                 var services = scope.ServiceProvider;
                 var context = services.GetRequiredService<BusyBeeDBContext>();
                 // DBInitializer.Initialize(context); // при необходимости
+
+
+                // щоб спрацював CitySeeder
+                // применяем все существующие миграции
+                context.Database.Migrate();
+                // добавляем города, если их нет
+                CitySeeder.Seed(context);
             }
 
             app.Run();
